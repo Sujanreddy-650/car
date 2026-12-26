@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Car">
+<title>Car screen</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#0d131c;color:#eef2f7;font-family:-apple-system,Helvetica,sans-serif;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.screen{position:fixed;top:0;right:0;bottom:0;left:0;padding:16px;display:flex;flex-direction:column}
+.top{display:flex;justify-content:space-between;align-items:baseline;padding:0 4px 14px}
+#time{font-size:15vmin;font-weight:200;letter-spacing:-1px}
+#date{font-size:5vmin;color:#8c9bb0}
+.apps{flex:1;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr 1fr;grid-gap:12px;min-height:0}
+a{display:flex;flex-direction:column;align-items:center;justify-content:center;background:#1a2332;border-radius:18px;color:#eef2f7;text-decoration:none;font-size:5.5vmin;font-weight:500}
+a:active{background:#27354b}
+a span{display:flex;align-items:center;justify-content:center;width:15vmin;height:15vmin;border-radius:50%;margin-bottom:2vmin;font-size:8vmin}
+.maps span{background:#1f4d43}.google span{background:#203f66}.music span{background:#5a2942}
+.phone span{background:#2a5232}.yt span{background:#60302d}.num span{background:#4d4526}
+@media (orientation:landscape){.apps{grid-template-columns:1fr 1fr 1fr;grid-template-rows:1fr 1fr}}
+.main{flex:1;display:flex;flex-direction:column;min-height:0}
+#map{flex:1;border-radius:18px;min-height:0;background:#1a2332;color:#111}
+.side{flex:1;display:flex;flex-direction:column;min-height:0;margin-top:10px}
+.side .apps{grid-template-columns:1fr 1fr 1fr;grid-template-rows:1fr 1fr;grid-gap:8px}
+a{font-size:3.6vmin;border-radius:14px}
+a span{width:8vmin;height:8vmin;font-size:4.5vmin;margin-bottom:1vmin}
+.player{background:#1a2332;border-radius:18px;padding:8px;margin-bottom:8px;text-align:center}
+#song{font-size:4vmin;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:6px}
+button,label{display:inline-block;background:#27354b;color:#fff;border:0;border-radius:12px;font-size:5vmin;padding:2vmin 4vmin;margin:0 2px}
+#files{position:absolute;opacity:0;width:1px;height:1px}
+#time{font-size:9vmin}.top{padding-bottom:8px}
+@media (orientation:landscape){.main{flex-direction:row}.side{margin:0 0 0 10px}#map{flex:1.3}.side .apps{grid-template-columns:1fr 1fr 1fr;grid-template-rows:1fr 1fr}}
+</style>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+</head>
+<body>
+<div class="screen">
+  <div class="top"><div id="time"></div><div id="date"></div></div>
+  <div class="main"><div id="map"></div><div class="side">
+  <div class="player"><div id="song">No songs chosen</div>
+  <label for="files">Songs</label><button id="prev">⏮</button><button id="play">⏯</button><button id="next">⏭</button>
+  <input id="files" type="file" accept="audio/*" multiple><audio id="audio"></audio></div>
+  <div class="apps">
+    <a class="maps" href="maps://?q="><span>🗺️</span>Apple Maps</a>
+    <a class="music" href="music://"><span>🎵</span>Music</a>
+    <a class="phone" id="call" href="#"><span>📞</span><b id="callLabel">Call</b></a>
+    <a class="google" href="https://maps.google.com"><span>📍</span>Google Maps</a>
+    <a class="yt" href="https://m.youtube.com"><span>▶️</span>YouTube</a>
+    <a class="num" id="edit" href="#"><span>⭐</span>Set number</a>
+  </div></div></div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+var DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+var MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function tick(){
+  var d=new Date(),h=d.getHours()%12||12,m=d.getMinutes();
+  document.getElementById('time').textContent=h+':'+(m<10?'0':'')+m;
+  document.getElementById('date').textContent=DAYS[d.getDay()]+', '+d.getDate()+' '+MONTHS[d.getMonth()];
+}
+tick();setInterval(tick,1000);
+var number='';
+try{number=localStorage.getItem('carNumber')||'';}catch(e){}
+function show(){
+  document.getElementById('callLabel').textContent=number?'Call favourite':'Call';
+  document.getElementById('call').setAttribute('href',number?'tel:'+number:'#');
+}
+function ask(){
+  var v=window.prompt('Favourite phone number',number);
+  if(v===null)return;
+  number=v.replace(/[^0-9+]/g,'');
+  try{localStorage.setItem('carNumber',number);}catch(e){}
+  show();
+}
+document.getElementById('edit').onclick=function(e){e.preventDefault();ask();};
+document.getElementById('call').onclick=function(e){if(!number){e.preventDefault();ask();}};
+show();
+var list=[],i=0,audio=document.getElementById('audio'),song=document.getElementById('song');
+function load(n){
+  if(!list.length)return;
+  i=(n+list.length)%list.length;
+  audio.src=URL.createObjectURL(list[i]);
+  song.textContent=list[i].name;
+  audio.play();
+}
+document.getElementById('files').onchange=function(){list=this.files;load(0);};
+document.getElementById('prev').onclick=function(){load(i-1);};
+document.getElementById('next').onclick=function(){load(i+1);};
+document.getElementById('play').onclick=function(){if(audio.paused)audio.play();else audio.pause();};
+audio.onended=function(){load(i+1);};
+if(window.L){
+  var map=L.map('map').setView([20.6,79],5),dot;
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(map);
+  if(navigator.geolocation)navigator.geolocation.watchPosition(function(p){
+    var at=[p.coords.latitude,p.coords.longitude];
+    if(!dot){dot=L.circleMarker(at,{radius:9,fillOpacity:1}).addTo(map);map.setView(at,16);}
+    else{dot.setLatLng(at);map.panTo(at);}
+  },function(){},{enableHighAccuracy:true});
+  window.onresize=function(){map.invalidateSize();};
+}else{document.getElementById('map').textContent='Map needs internet. Reload the page.';}
+</script>
+</body>
+</html>
